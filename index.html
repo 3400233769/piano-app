@@ -1,1 +1,139 @@
 
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#101014">
+<title>随心钢琴</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#101014;color:#f5e6c8;
+ font-family:Arial,"Microsoft YaHei",sans-serif;
+ min-height:100vh;display:flex;flex-direction:column;
+ align-items:center;justify-content:center;padding:22px;
+}
+h1{font-size:28px;letter-spacing:5px;margin:10px 0 8px}
+.sub{color:#928b80;font-size:12px;letter-spacing:3px;margin-bottom:35px}
+.panel{width:100%;max-width:850px;background:#1b1b21;
+ border:1px solid #51432e;border-radius:18px;padding:20px;
+ box-shadow:0 15px 45px #0008}
+.info{display:flex;justify-content:space-between;align-items:center;
+ margin-bottom:20px;font-size:13px;color:#c5b18c}
+select,button{background:#29272a;color:#e9d5ad;border:1px solid #756044;
+ border-radius:8px;padding:9px 12px;font-size:13px}
+.controls{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:22px}
+.controls button.active{background:#a47c3c;color:#fff}
+.piano{position:relative;display:flex;width:100%;height:230px;
+ user-select:none;touch-action:none}
+.key{position:relative;flex:1;background:linear-gradient(#fff,#ddd);
+ border:1px solid #aaa;border-radius:0 0 7px 7px;
+ box-shadow:0 5px 0 #999;z-index:1}
+.key:active,.key.down{background:#d7bd8c;box-shadow:0 2px 0 #999;
+ transform:translateY(3px)}
+.black{position:absolute;top:0;right:-18%;width:36%;height:60%;
+ background:linear-gradient(#444,#111);border:1px solid #000;
+ border-radius:0 0 5px 5px;z-index:3;box-shadow:0 4px 5px #0008}
+.black.down{background:#a47c3c}
+.note{position:absolute;bottom:10px;left:0;right:0;text-align:center;
+ font-size:10px;color:#777}
+.hint{text-align:center;color:#928b80;font-size:12px;margin-top:20px}
+.footer{color:#776b59;font-size:11px;margin-top:25px;letter-spacing:2px}
+@media(max-width:500px){.piano{height:190px}.panel{padding:12px}
+.key .note{font-size:8px}.black{right:-20%;width:40%;height:58%}}
+</style>
+</head>
+<body>
+<h1>随心钢琴</h1>
+<div class="sub">PLAY YOUR OWN MELODY</div>
+<div class="panel">
+ <div class="info">
+  <span>♪ DIGITAL PIANO</span>
+  <span id="status">准备就绪</span>
+ </div>
+ <div class="controls">
+  <button id="sound" class="active">钢琴音色</button>
+  <button id="sustain">延音：关闭</button>
+  <button id="octave">音域：中央C</button>
+ </div>
+ <div class="piano" id="piano"></div>
+ <div class="hint">点击或触摸琴键即可演奏</div>
+</div>
+<div class="footer">YINDOUDOU · MUSIC STUDIO</div>
+<script>
+const piano=document.getElementById('piano');
+const status=document.getElementById('status');
+const notes=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24];
+const names=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+let audio,active={},sustain=false,base=60,mode=0;
+function frequency(n){return 440*Math.pow(2,(n-69)/12)}
+function startNote(n,el){
+ if(active[n])return;
+ audio=audio||new (window.AudioContext||window.webkitAudioContext)();
+ if(audio.state==='suspended')audio.resume();
+ const osc=audio.createOscillator(),gain=audio.createGain();
+ osc.type=mode===0?'triangle':mode===1?'sine':'sawtooth';
+ osc.frequency.value=frequency(n);
+ gain.gain.setValueAtTime(0.0001,audio.currentTime);
+ gain.gain.exponentialRampToValueAtTime(0.22,audio.currentTime+0.02);
+ osc.connect(gain);gain.connect(audio.destination);osc.start();
+ active[n]={osc,gain,el};
+ if(el)el.classList.add('down');
+ status.textContent=names[n%12]+' 正在演奏';
+}
+function stopNote(n){
+ const a=active[n];if(!a)return;
+ if(sustain)return;
+ a.gain.gain.cancelScheduledValues(audio.currentTime);
+ a.gain.gain.setTargetAtTime(0.0001,audio.currentTime,0.12);
+ a.osc.stop(audio.currentTime+0.5);
+ if(a.el)a.el.classList.remove('down');
+ delete active[n];
+ status.textContent='准备就绪';
+}
+function makeKey(n){
+ const el=document.createElement('div');
+ el.className='key';
+ const label=document.createElement('span');
+ label.className='note';label.textContent=names[n%12];
+ el.appendChild(label);
+ el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);startNote(base+n,el)});
+ el.addEventListener('pointerup',()=>stopNote(base+n));
+ el.addEventListener('pointercancel',()=>stopNote(base+n));
+ el.addEventListener('lostpointercapture',()=>stopNote(base+n));
+ return el;
+}
+function render(){
+ piano.innerHTML='';
+ for(let i=0;i<25;i++){
+  const key=makeKey(i);piano.appendChild(key);
+  if([0,2,3,5,7,8,10].includes(i%12)&&i<24){
+   const black=document.createElement('div');black.className='black';
+   const num=base+i+1;
+   black.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();black.setPointerCapture(e.pointerId);startNote(num,black)});
+   black.addEventListener('pointerup',()=>stopNote(num));
+   black.addEventListener('pointercancel',()=>stopNote(num));
+   key.appendChild(black);
+  }
+ }
+}
+document.getElementById('sustain').onclick=function(){
+ sustain=!sustain;this.textContent='延音：'+(sustain?'开启':'关闭');
+ this.classList.toggle('active',sustain);
+ if(!sustain)Object.keys(active).forEach(n=>{const a=active[n];a.gain.gain.setTargetAtTime(0.0001,audio.currentTime,0.12);a.osc.stop(audio.currentTime+0.5);if(a.el)a.el.classList.remove('down');delete active[n]});
+};
+document.getElementById('sound').onclick=function(){
+ mode=(mode+1)%3;
+ this.textContent=['钢琴音色','柔和音色','电子音色'][mode];
+};
+document.getElementById('octave').onclick=function(){
+ base=base===60?48:base===48?72:60;
+ this.textContent='音域：'+(base===60?'中央C':base===48?'低音区':'高音区');
+ render();
+};
+render();
+</script>
+</body>
+</html>
+
