@@ -108,7 +108,6 @@ button.active{background:#9a753c;color:white}
   <span>多指触控 · 滑动演奏</span>
  </div>
 </div>
-
 <script>
 const area=document.getElementById('keyboardArea');
 const whites=document.getElementById('whites');
@@ -138,7 +137,6 @@ function highlight(el,on){
  else keyCounts.delete(n);
  el.classList.toggle('down',count>0);
 }
-
 function startVoice(n,el){
  const ctx=getAudio();
  const master=ctx.createGain();
@@ -150,7 +148,6 @@ function startVoice(n,el){
 
  master.gain.setValueAtTime(0.0001,ctx.currentTime);
  master.gain.exponentialRampToValueAtTime(0.18,ctx.currentTime+0.015);
-
  const levels=[1,.42,.20,.09,.035,.012];
  const oscillators=[];
  levels.forEach((level,i)=>{
@@ -173,7 +170,6 @@ function startVoice(n,el){
  highlight(el,true);
  return voice;
 }
-
 function releaseVoice(voice){
  if(!voice||voice.dead||voice.released)return;
  if(sustain)return;
@@ -194,7 +190,6 @@ function releaseVoice(voice){
   voices.delete(voice);
  },1000);
 }
-
 function endFinger(id){
  const finger=fingers.get(id);
  if(!finger)return;
@@ -202,12 +197,22 @@ function endFinger(id){
  releaseVoice(finger.voice);
 }
 
+/* 新版：直接根据琴键实际屏幕位置判断 */
 function findKey(x,y){
- const el=document.elementFromPoint(x,y);
- if(!el||!area.contains(el))return null;
- const key=el.closest('[data-note]');
- if(!key||!area.contains(key))return null;
- return key;
+ const keys=area.querySelectorAll('[data-note]');
+ let whiteKey=null;
+
+ for(const key of keys){
+  const r=key.getBoundingClientRect();
+
+  if(x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom){
+   if(key.classList.contains('black')){
+    return key;
+   }
+   whiteKey=key;
+  }
+ }
+ return whiteKey;
 }
 
 function changeFinger(id,x,y){
@@ -218,7 +223,6 @@ function changeFinger(id,x,y){
   if(old)endFinger(id);
   return;
  }
-
  const note=Number(key.dataset.note);
  if(old&&old.voice.note===note)return;
 
@@ -237,7 +241,6 @@ area.addEventListener('pointerdown',e=>{
  try{area.setPointerCapture(e.pointerId)}catch(err){}
  changeFinger(e.pointerId,e.clientX,e.clientY);
 });
-
 area.addEventListener('pointermove',e=>{
  if(!fingers.has(e.pointerId))return;
  e.preventDefault();
@@ -253,7 +256,6 @@ area.addEventListener('pointercancel',e=>{
  endFinger(e.pointerId);
  if(fingers.size===0)status.textContent='准备就绪';
 });
-
 area.addEventListener('lostpointercapture',e=>{
  endFinger(e.pointerId);
  if(fingers.size===0)status.textContent='准备就绪';
@@ -317,14 +319,12 @@ document.getElementById('sustain').onclick=function(){
   });
  }
 };
-
 document.getElementById('range').onclick=function(){
  if(fingers.size)return;
  base=base===48?36:base===36?60:48;
  this.textContent=base===48?'C3—C5':base===36?'C2—C4':'C4—C6';
  render();
 };
-
 document.getElementById('full').onclick=async function(){
  try{
   if(!document.fullscreenElement){
